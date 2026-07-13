@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Never commit the eval CSV or its backups
+*.csv
+
+# Runtime state — regenerated on first run from code defaults / user actions
+server/data/csvs/
+server/data/failure-modes.json
+
+# Local editor/tooling
+.vscode/
+.idea/
+.env
+.env.*
+!.env.example

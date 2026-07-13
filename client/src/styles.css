@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+
+  /* CINC palette */
+  --color-cinc-green: #019f38;
+  --color-cinc-green-hover: #018a30;
+  --color-forest: #235237;
+  --color-green-black: #082818;
+  --color-light-gray: #f1f1f1;
+  --color-electric-green: #7ddb00;
+
+  /* Semantic surfaces */
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f1f1;
+  --color-surface-dark: #082818;
+  --color-surface-dark-2: #235237;
+  --color-border: #e5e5e5;
+  --color-border-strong: #d4d4d4;
+  --color-text: #082818;
+  --color-text-muted: #5b6b60;
+  --color-text-inverse: #ffffff;
+
+  /* Status */
+  --color-status-sent-bg: #e6f6ec;
+  --color-status-sent-fg: #017c2c;
+  --color-status-discarded-bg: #fdeceb;
+  --color-status-discarded-fg: #c0392b;
+  --color-status-edited-bg: #fff6dc;
+  --color-status-edited-fg: #8a6d00;
+  --color-status-flagged-bg: #fde8e8;
+  --color-status-flagged-fg: #a11212;
+
+  /* List: reviewed row background (subtle, like "read" in an email app) */
+  --color-list-reviewed-bg: #fafaf9;
+
+  /* Diff (GitHub-style unified) */
+  --color-diff-bg: #ffffff;
+  --color-diff-header-bg: #f6f8fa;
+  --color-diff-border: #d0d7de;
+  --color-diff-added-bg: #e6ffec;
+  --color-diff-added-gutter: #ccffd8;
+  --color-diff-added-emph: #abf2bc;
+  --color-diff-added-fg: #116329;
+  --color-diff-removed-bg: #ffebe9;
+  --color-diff-removed-gutter: #ffd7d5;
+  --color-diff-removed-emph: #ff8182;
+  --color-diff-removed-fg: #82071e;
+  --color-diff-context-gutter: #f6f8fa;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+  font-style: normal;
+  font-feature-settings: "kern";
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  font-style: normal !important;
+}
+
+.diff-added {
+  background: #d7f5df;
+  color: #05461b;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.diff-removed {
+  background: #fde0e0;
+  color: #7a1414;
+  text-decoration: line-through;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+kbd {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f1f1f1;
+  border: 1px solid #d4d4d4;
+  color: #082818;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #d4d4d4;
+  border-radius: 4px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
