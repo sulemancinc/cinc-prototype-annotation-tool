@@ -50,6 +50,9 @@ export function parseCsvText(text: string): { rows: ConversationRow[]; hadAnnota
 
 export async function loadCsv(storage: Storage): Promise<LoadedCsv> {
   const { text, fileName } = await storage.readCsv();
+  if (!text.trim()) {
+    return { rows: [], fileName, hadAnnotationColumns: false };
+  }
   const { rows, hadAnnotationColumns } = parseCsvText(text);
   return { rows, fileName, hadAnnotationColumns };
 }

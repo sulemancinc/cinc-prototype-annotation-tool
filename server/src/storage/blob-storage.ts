@@ -20,12 +20,7 @@ export function createBlobStorage(): Storage {
 
     async readCsv(): Promise<CsvRead> {
       const text = await fetchBlobText(CSV_KEY);
-      if (text === null) {
-        throw new Error(
-          `CSV not found in Blob at "${CSV_KEY}". Run \`pnpm tsx scripts/seed-blob.ts <path-to-csv>\` to seed it.`,
-        );
-      }
-      return { text, fileName: "annotations.csv" };
+      return { text: text ?? "", fileName: "annotations.csv" };
     },
 
     async writeCsv(text) {
