@@ -3,6 +3,7 @@ dist/
 .DS_Store
 *.log
 *.tsbuildinfo
+.vercel/
 
 # Never commit the eval CSV or its backups
 *.csv
@@ -17,3 +18,4 @@ server/data/failure-modes.json
 .env
 .env.*
 !.env.example
+.vercel

@@ -1,5 +1,3 @@
-import { readFileSync, writeFileSync, renameSync, existsSync, copyFileSync } from "node:fs";
-import { dirname, basename, join } from "node:path";
 import Papa from "papaparse";
 import {
   ALL_COLUMNS,
@@ -7,18 +5,18 @@ import {
   ORIGINAL_COLUMNS,
   type ConversationRow,
 } from "./types.js";
+import type { Storage } from "./storage/index.js";
 
 export interface LoadedCsv {
   rows: ConversationRow[];
-  originalPath: string;
+  fileName: string;
   hadAnnotationColumns: boolean;
 }
 
 const CRLF = "\r\n";
 
-export function loadCsv(path: string): LoadedCsv {
-  const raw = readFileSync(path, "utf8");
-  const parsed = Papa.parse<Record<string, string>>(raw, {
+export function parseCsvText(text: string): { rows: ConversationRow[]; hadAnnotationColumns: boolean } {
+  const parsed = Papa.parse<Record<string, string>>(text, {
     header: true,
     skipEmptyLines: false,
     dynamicTyping: false,
@@ -47,29 +45,16 @@ export function loadCsv(path: string): LoadedCsv {
       return row as unknown as ConversationRow;
     });
 
-  return { rows, originalPath: path, hadAnnotationColumns };
+  return { rows, hadAnnotationColumns };
 }
 
-let backupCreatedForSession = false;
-
-function ensureSessionBackup(path: string): string | null {
-  if (backupCreatedForSession) return null;
-  const dir = dirname(path);
-  const base = basename(path);
-  const stamp = new Date()
-    .toISOString()
-    .replace(/[:.]/g, "-")
-    .replace("T", "_")
-    .replace(/Z$/, "");
-  const backupPath = join(dir, `${base}.backup-${stamp}.csv`);
-  copyFileSync(path, backupPath);
-  backupCreatedForSession = true;
-  return backupPath;
+export async function loadCsv(storage: Storage): Promise<LoadedCsv> {
+  const { text, fileName } = await storage.readCsv();
+  const { rows, hadAnnotationColumns } = parseCsvText(text);
+  return { rows, fileName, hadAnnotationColumns };
 }
 
-export function saveCsv(path: string, rows: ConversationRow[]): { backupPath: string | null } {
-  const backupPath = existsSync(path) ? ensureSessionBackup(path) : null;
-
+export function serializeCsv(rows: ConversationRow[]): string {
   const output = Papa.unparse(
     rows.map((r) => {
       const ordered: Record<string, string> = {};
@@ -82,27 +67,16 @@ export function saveCsv(path: string, rows: ConversationRow[]): { backupPath: st
       quotes: (value, columnName) => needsQuote(String(value ?? ""), String(columnName ?? "")),
     },
   );
+  return output.endsWith(CRLF) ? output : output + CRLF;
+}
 
-  const finalOutput = output.endsWith(CRLF) ? output : output + CRLF;
-
-  const dir = dirname(path);
-  const tmp = join(dir, `.${basename(path)}.tmp-${process.pid}-${Date.now()}`);
-  writeFileSync(tmp, finalOutput, "utf8");
-  renameSync(tmp, path);
-
-  return { backupPath };
+export async function saveCsv(
+  storage: Storage,
+  rows: ConversationRow[],
+): Promise<{ backupRef: string | null }> {
+  return await storage.writeCsv(serializeCsv(rows));
 }
 
 function needsQuote(value: string, _column: string): boolean {
   return /[",\r\n]/.test(value);
-}
-
-export function resetBackupFlagForTests() {
-  backupCreatedForSession = false;
-}
-
-// Reset the session backup flag when the loaded CSV changes, so the first
-// annotation-save on the new file writes a fresh backup.
-export function startNewCsvSession() {
-  backupCreatedForSession = false;
 }

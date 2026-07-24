@@ -1,5 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
-import { dirname, join, basename } from "node:path";
+import type { Storage } from "./storage/index.js";
 
 const DEFAULTS = [
   "no-info-punt",
@@ -14,28 +13,8 @@ const DEFAULTS = [
   "hallucinated-fact",
 ];
 
-export interface Store {
-  path: string;
-  tags: string[];
-}
-
 export function normalizeTag(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, "-");
-}
-
-function readOrInit(path: string): string[] {
-  if (!existsSync(path)) {
-    mkdirSync(dirname(path), { recursive: true });
-    atomicWrite(path, DEFAULTS);
-    return DEFAULTS.slice();
-  }
-  const raw = readFileSync(path, "utf8");
-  const parsed = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error(`${path}: expected JSON array of strings`);
-  const cleaned = parsed
-    .map((t) => (typeof t === "string" ? normalizeTag(t) : ""))
-    .filter(Boolean);
-  return dedupe(cleaned);
 }
 
 function dedupe(arr: string[]): string[] {
@@ -50,51 +29,72 @@ function dedupe(arr: string[]): string[] {
   return out;
 }
 
-function atomicWrite(path: string, tags: string[]): void {
-  const tmp = join(dirname(path), `.${basename(path)}.tmp-${process.pid}-${Date.now()}`);
-  writeFileSync(tmp, JSON.stringify(tags, null, 2) + "\n", "utf8");
-  renameSync(tmp, path);
+let cache: string[] | null = null;
+
+export function resetCacheForTests() {
+  cache = null;
 }
 
-export function load(path: string): Store {
-  return { path, tags: readOrInit(path) };
+export async function getTags(storage: Storage): Promise<string[]> {
+  if (cache) return cache;
+  const stored = await storage.readFailureModes();
+  if (stored && stored.length > 0) {
+    cache = dedupe(stored.map((t) => normalizeTag(t)).filter(Boolean));
+  } else {
+    cache = DEFAULTS.slice();
+    await storage.writeFailureModes(cache);
+  }
+  return cache;
 }
 
-export function addTag(store: Store, raw: string): { added: boolean; tag: string } {
+export async function addTag(
+  storage: Storage,
+  raw: string,
+): Promise<{ tags: string[]; added: boolean; tag: string }> {
   const tag = normalizeTag(raw);
   if (!tag) throw new Error("Empty tag");
   if (!/^[a-z0-9][a-z0-9-]*$/.test(tag)) {
     throw new Error("Tag must be lowercase letters, digits, and hyphens");
   }
-  if (store.tags.includes(tag)) return { added: false, tag };
-  store.tags.push(tag);
-  atomicWrite(store.path, store.tags);
-  return { added: true, tag };
+  const tags = await getTags(storage);
+  if (tags.includes(tag)) return { tags, added: false, tag };
+  tags.push(tag);
+  await storage.writeFailureModes(tags);
+  return { tags, added: true, tag };
 }
 
-export function removeTag(store: Store, raw: string): { removed: boolean; tag: string } {
+export async function removeTag(
+  storage: Storage,
+  raw: string,
+): Promise<{ tags: string[]; removed: boolean; tag: string }> {
   const tag = normalizeTag(raw);
-  const before = store.tags.length;
-  store.tags = store.tags.filter((t) => t !== tag);
-  if (store.tags.length === before) return { removed: false, tag };
-  atomicWrite(store.path, store.tags);
-  return { removed: true, tag };
+  const tags = await getTags(storage);
+  const before = tags.length;
+  const next = tags.filter((t) => t !== tag);
+  if (next.length === before) return { tags, removed: false, tag };
+  cache = next;
+  await storage.writeFailureModes(next);
+  return { tags: next, removed: true, tag };
 }
 
-export function reorderTags(store: Store, proposed: string[]): { tags: string[] } {
+export async function reorderTags(
+  storage: Storage,
+  proposed: string[],
+): Promise<{ tags: string[] }> {
   if (!Array.isArray(proposed)) throw new Error("Expected an array of tags");
+  const tags = await getTags(storage);
   const cleaned = proposed.map((t) => normalizeTag(String(t))).filter(Boolean);
-  if (cleaned.length !== store.tags.length) {
+  if (cleaned.length !== tags.length) {
     throw new Error("Reorder must include exactly the current tags");
   }
-  const current = new Set(store.tags);
+  const current = new Set(tags);
   const seen = new Set<string>();
   for (const t of cleaned) {
     if (!current.has(t)) throw new Error(`Unknown tag: ${t}`);
     if (seen.has(t)) throw new Error(`Duplicate tag: ${t}`);
     seen.add(t);
   }
-  store.tags = cleaned;
-  atomicWrite(store.path, store.tags);
-  return { tags: store.tags };
+  cache = cleaned;
+  await storage.writeFailureModes(cleaned);
+  return { tags: cleaned };
 }
